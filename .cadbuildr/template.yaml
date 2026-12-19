@@ -1,0 +1,14 @@
+# How this library's Hub page is set up (docs: project templates).
+# The template is picked in pyproject.toml: library.
+
+# The 3D view: the enclosure example, the design the CADbuildr agent built in
+# SolidCraft. castcraft builds the same file into native SolidCraft features.
+models:
+  enclosure: { title: Project enclosure, file: examples/enclosure.py, description: "Box, filleted corners, shell open at the top, a patterned hole" }
+
+guidance: |
+  castcraft compiles a Foundation DAG into SolidCraft's command catalog
+  (src/cadbuildr/castcraft/compiler.py), runs it in SolidCraft's own engine
+  (engine.py, solidcraft-cli) or the running app (live.py), and reads a .sc
+  design back (reader.py, codegen.py). examples/ feeds the Hub's 3D tab.
+  Run tests/ with solidcraft-cli 0.62 on PATH before a release.

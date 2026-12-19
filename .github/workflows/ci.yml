@@ -1,0 +1,66 @@
+name: CI
+
+# Runs the tests against SolidCraft's own headless engine (solidcraft-cli),
+# pinned to the release castcraft is checked against. The engine is
+# downloaded from SolidCraft's GitHub release, checked against the release's
+# SHA256SUMS.txt, and cached by version.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SOLIDCRAFT_VERSION: "0.62.0"
+  # sha256 of solidcraft-cli-<version>-linux-x86_64.tar.gz in the release's SHA256SUMS.txt
+  SOLIDCRAFT_CLI_SHA256: "95b8edbcf85d2e3674d302a0110df48987f32159c89395dffd6dd4b6f1bdb464"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache solidcraft-cli
+        id: cache-cli
+        uses: actions/cache@v4
+        with:
+          path: ~/.solidcraft-cli
+          key: solidcraft-cli-${{ env.SOLIDCRAFT_VERSION }}-linux-x86_64
+
+      - name: Download solidcraft-cli ${{ env.SOLIDCRAFT_VERSION }}
+        if: steps.cache-cli.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          name="solidcraft-cli-${SOLIDCRAFT_VERSION}-linux-x86_64"
+          curl -fsSL -o "/tmp/${name}.tar.gz" \
+            "https://github.com/tangency-labs/solidcraft/releases/download/v${SOLIDCRAFT_VERSION}/${name}.tar.gz"
+          echo "${SOLIDCRAFT_CLI_SHA256}  /tmp/${name}.tar.gz" | sha256sum -c -
+          mkdir -p ~/.solidcraft-cli
+          tar -xzf "/tmp/${name}.tar.gz" -C ~/.solidcraft-cli --strip-components=1
+          rm "/tmp/${name}.tar.gz"
+
+      - name: Put solidcraft-cli on PATH
+        run: |
+          echo "$HOME/.solidcraft-cli" >> "$GITHUB_PATH"
+          "$HOME/.solidcraft-cli/solidcraft-cli" --version
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Set up Python
+        run: uv python install ${{ matrix.python }}
+
+      - name: Test
+        run: uv run --python ${{ matrix.python }} --extra test pytest -ra
+
+      - name: Build sdist + wheel
+        run: uv build

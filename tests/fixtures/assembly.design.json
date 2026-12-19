@@ -1,0 +1,424 @@
+{
+ "features": [
+  {
+   "id": 1,
+   "name": "plate Sketch 1",
+   "plane": {
+    "name": "XY",
+    "type": "origin"
+   },
+   "sketch": {
+    "constraints": [],
+    "counters": {
+     "l": 4
+    },
+    "curves": [
+     {
+      "a": 1,
+      "b": 2,
+      "construction": false,
+      "id": "l1",
+      "type": "line"
+     },
+     {
+      "a": 2,
+      "b": 3,
+      "construction": false,
+      "id": "l2",
+      "type": "line"
+     },
+     {
+      "a": 3,
+      "b": 4,
+      "construction": false,
+      "id": "l3",
+      "type": "line"
+     },
+     {
+      "a": 4,
+      "b": 1,
+      "construction": false,
+      "id": "l4",
+      "type": "line"
+     }
+    ],
+    "points": [
+     {
+      "fixed": true,
+      "id": "origin",
+      "pos": [
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "fixed": false,
+      "id": "l1.start",
+      "pos": [
+       -30.0,
+       -20.0
+      ]
+     },
+     {
+      "fixed": false,
+      "id": "l1.end",
+      "pos": [
+       30.0,
+       -20.0
+      ]
+     },
+     {
+      "fixed": false,
+      "id": "l2.end",
+      "pos": [
+       30.0,
+       20.0
+      ]
+     },
+     {
+      "fixed": false,
+      "id": "l3.end",
+      "pos": [
+       -30.0,
+       20.0
+      ]
+     }
+    ]
+   },
+   "suppressed": false,
+   "type": "sketch"
+  },
+  {
+   "body_names": [
+    "plate"
+   ],
+   "extent": {
+    "convention": "total_distance",
+    "direction": "positive",
+    "distance": "5"
+   },
+   "id": 2,
+   "name": "plate Extrude 1",
+   "operation": "new_body",
+   "param_names": [
+    "d1"
+   ],
+   "profiles": {
+    "type": "all"
+   },
+   "requested_body_names": [
+    "plate"
+   ],
+   "sketch": 1,
+   "suppressed": false,
+   "type": "extrude"
+  },
+  {
+   "id": 3,
+   "name": "knob Sketch 1",
+   "plane": {
+    "plane": {
+     "origin": [
+      0.0,
+      0.0,
+      5.0
+     ],
+     "x_dir": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "y_dir": [
+      -0.0,
+      0.0,
+      1.0
+     ]
+    },
+    "type": "custom"
+   },
+   "sketch": {
+    "constraints": [
+     {
+      "id": "k1",
+      "p": 0,
+      "q": 1,
+      "type": "coincident"
+     },
+     {
+      "id": "k2",
+      "p": 0,
+      "q": 6,
+      "type": "coincident"
+     }
+    ],
+    "counters": {
+     "k": 2,
+     "l": 5
+    },
+    "curves": [
+     {
+      "a": 1,
+      "b": 2,
+      "construction": false,
+      "id": "l1",
+      "type": "line"
+     },
+     {
+      "a": 2,
+      "b": 3,
+      "construction": false,
+      "id": "l2",
+      "type": "line"
+     },
+     {
+      "a": 3,
+      "b": 4,
+      "construction": false,
+      "id": "l3",
+      "type": "line"
+     },
+     {
+      "a": 4,
+      "b": 5,
+      "construction": false,
+      "id": "l4",
+      "type": "line"
+     },
+     {
+      "a": 5,
+      "b": 1,
+      "construction": false,
+      "id": "l5",
+      "type": "line"
+     },
+     {
+      "a": 6,
+      "b": 7,
+      "construction": true,
+      "id": "cadbuildr_axis",
+      "type": "line"
+     }
+    ],
+    "points": [
+     {
+      "fixed": true,
+      "id": "origin",
+      "pos": [
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "fixed": false,
+      "id": "l1.start",
+      "pos": [
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "fixed": false,
+      "id": "l1.end",
+      "pos": [
+       10.0,
+       0.0
+      ]
+     },
+     {
+      "fixed": false,
+      "id": "l2.end",
+      "pos": [
+       10.0,
+       4.0
+      ]
+     },
+     {
+      "fixed": false,
+      "id": "l3.end",
+      "pos": [
+       4.0,
+       12.0
+      ]
+     },
+     {
+      "fixed": false,
+      "id": "l4.end",
+      "pos": [
+       0.0,
+       12.0
+      ]
+     },
+     {
+      "fixed": false,
+      "id": "cadbuildr_axis.start",
+      "pos": [
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "fixed": false,
+      "id": "cadbuildr_axis.end",
+      "pos": [
+       0.0,
+       10.0
+      ]
+     }
+    ]
+   },
+   "suppressed": false,
+   "type": "sketch"
+  },
+  {
+   "angle": "360 deg",
+   "axis": {
+    "curve": "cadbuildr_axis",
+    "type": "sketch_line"
+   },
+   "body_names": [
+    "knob"
+   ],
+   "convention": "sketch_normal",
+   "id": 4,
+   "join_profile_arcs": true,
+   "join_profile_curves": true,
+   "name": "knob Revolve 1",
+   "operation": "new_body",
+   "param_names": [
+    "d2"
+   ],
+   "profiles": {
+    "type": "all"
+   },
+   "requested_body_names": [
+    "knob"
+   ],
+   "sketch": 3,
+   "suppressed": false,
+   "type": "revolve"
+  },
+  {
+   "id": 5,
+   "name": "knob Sketch 2",
+   "plane": {
+    "plane": {
+     "origin": [
+      0.0,
+      0.0,
+      5.0
+     ],
+     "x_dir": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "y_dir": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    "type": "custom"
+   },
+   "sketch": {
+    "constraints": [
+     {
+      "id": "k1",
+      "p": 0,
+      "q": 1,
+      "type": "coincident"
+     }
+    ],
+    "counters": {
+     "a": 1,
+     "k": 1,
+     "l": 1
+    },
+    "curves": [
+     {
+      "a": 2,
+      "b": 3,
+      "c": 1,
+      "construction": false,
+      "id": "a1",
+      "reversed": true,
+      "type": "arc"
+     },
+     {
+      "a": 2,
+      "b": 3,
+      "construction": false,
+      "id": "l1",
+      "type": "line"
+     }
+    ],
+    "points": [
+     {
+      "fixed": true,
+      "id": "origin",
+      "pos": [
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "fixed": false,
+      "id": "a1.center",
+      "pos": [
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "fixed": false,
+      "id": "a1.start",
+      "pos": [
+       3.0,
+       0.0
+      ]
+     },
+     {
+      "fixed": false,
+      "id": "a1.end",
+      "pos": [
+       -3.0,
+       0.0
+      ]
+     }
+    ]
+   },
+   "suppressed": false,
+   "type": "sketch"
+  },
+  {
+   "extent": {
+    "convention": "total_distance",
+    "direction": "positive",
+    "distance": "2",
+    "start_offset": "12"
+   },
+   "id": 6,
+   "name": "knob Extrude 2",
+   "operation": "join",
+   "param_names": [
+    "d3",
+    "d4"
+   ],
+   "profiles": {
+    "type": "all"
+   },
+   "sketch": 5,
+   "suppressed": false,
+   "targets": [
+    "knob"
+   ],
+   "type": "extrude"
+  }
+ ],
+ "format": "solidcraft/89",
+ "name": "assembly",
+ "next_component_color_index": 0,
+ "next_id": 7,
+ "params": [],
+ "units": "mm"
+}

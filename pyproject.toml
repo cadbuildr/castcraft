@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling>=1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cadbuildr-castcraft"
+version = "0.2.0"
+description = "Foundation <-> SolidCraft: compile a foundation Part or Assembly into native SolidCraft features (a .sc file or the running app), and read a SolidCraft design's feature tree back, as data or as foundation code"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "CADbuildr" }]
+dependencies = [
+    "cadbuildr-foundation>=0.2.12,<0.5.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8.0.0,<9.0.0"]
+
+[project.scripts]
+castcraft = "cadbuildr.castcraft.cli:main"
+
+[project.urls]
+Source = "https://github.com/cadbuildr/castcraft"
+Hub = "https://hub.cadbuildr.com/projects/cadbuildr/castcraft"
+Documentation = "https://documentation.cadbuildr.com/plugins/solidcraft"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cadbuildr"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.cadbuildr.project]
+template = "library"
+
+[tool.cadbuildr.hub]
+description = "Foundation <-> SolidCraft: build a foundation design as native SolidCraft sketches and features, in a .sc file or the running app, and read a SolidCraft design back as foundation code."

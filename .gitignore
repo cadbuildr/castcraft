@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+.venv/
+dist/
+build/
+*.egg-info/
+.cadbuildr/*
+!.cadbuildr/template.yaml
+!.cadbuildr/skills/
+.pytest_cache/
+uv.lock
+
+# castcraft build output
+*.sc
+!tests/fixtures/*.sc
+
+# CADbuildr Prototype app: per-folder Python environment
+.cadbuildr_code/
