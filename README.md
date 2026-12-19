@@ -174,13 +174,13 @@ uv run --extra test pytest
 
 The tests that run SolidCraft's engine (file round trips, feature volumes) are
 skipped when no `solidcraft-cli` is found. CI downloads `solidcraft-cli`
-0.62.0 from SolidCraft's release, checks its SHA-256, caches it and runs them
-all (`.github/workflows/ci.yml`).
+0.62.0 and 0.68.0 from SolidCraft's releases, checks their SHA-256, caches
+them and runs them all against each (`.github/workflows/ci.yml`).
 
 ## Status
 
 0.2.0, early access, checked against SolidCraft 0.62.0 (design format
-`solidcraft/89`). SolidCraft releases often and its format number moves: the
+`solidcraft/89`) and 0.68.0 (`solidcraft/96`). SolidCraft releases often and its format number moves: the
 command catalog castcraft writes through is the stable side; the
 `document.json` layout it reads is not guaranteed.
 

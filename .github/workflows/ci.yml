@@ -1,7 +1,8 @@
 name: CI
 
 # Runs the tests against SolidCraft's own headless engine (solidcraft-cli),
-# pinned to the release castcraft is checked against. The engine is
+# at each release castcraft is checked against: 0.62.0 (what 0.2.0 was built
+# on) and 0.68.0 (what the cadbuildr CLI installs). The engine is
 # downloaded from SolidCraft's GitHub release, checked against the release's
 # SHA256SUMS.txt, and cached by version.
 
@@ -14,11 +15,6 @@ on:
 permissions:
   contents: read
 
-env:
-  SOLIDCRAFT_VERSION: "0.62.0"
-  # sha256 of solidcraft-cli-<version>-linux-x86_64.tar.gz in the release's SHA256SUMS.txt
-  SOLIDCRAFT_CLI_SHA256: "95b8edbcf85d2e3674d302a0110df48987f32159c89395dffd6dd4b6f1bdb464"
-
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -26,6 +22,14 @@ jobs:
       fail-fast: false
       matrix:
         python: ["3.10", "3.12"]
+        # sha256: solidcraft-cli-<version>-linux-x86_64.tar.gz in the release's SHA256SUMS.txt
+        solidcraft:
+          - { version: "0.62.0", sha256: "95b8edbcf85d2e3674d302a0110df48987f32159c89395dffd6dd4b6f1bdb464" }
+          - { version: "0.68.0", sha256: "84ed8fd2a6be37b5229dd54c8ce30a36759a6752ed6f496594a99c52fe27056c" }
+    name: test (py ${{ matrix.python }}, solidcraft ${{ matrix.solidcraft.version }})
+    env:
+      SOLIDCRAFT_VERSION: ${{ matrix.solidcraft.version }}
+      SOLIDCRAFT_CLI_SHA256: ${{ matrix.solidcraft.sha256 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -34,9 +38,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.solidcraft-cli
-          key: solidcraft-cli-${{ env.SOLIDCRAFT_VERSION }}-linux-x86_64
+          key: solidcraft-cli-${{ matrix.solidcraft.version }}-linux-x86_64
 
-      - name: Download solidcraft-cli ${{ env.SOLIDCRAFT_VERSION }}
+      - name: Download solidcraft-cli ${{ matrix.solidcraft.version }}
         if: steps.cache-cli.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
