@@ -405,7 +405,11 @@ class _Generator:
             )
             for p in points
         ]
-        rule = boxes[0] if len(boxes) == 1 else "EitherFinderRule([" + ", ".join(boxes) + "])"
+        rule = (
+            boxes[0]
+            if len(boxes) == 1
+            else "EitherFinderRule([" + ", ".join(boxes) + "])"
+        )
         body = self.parts.setdefault(self.last_part or "Body1", [])
         body.append(f"# {feature.get('name')}")
         method = "fillet_edges" if kind == "fillet" else "chamfer_edges"

@@ -20,7 +20,7 @@ is SolidCraft's own (`SOLIDCRAFT_CONTROL_DIR` also moves it).
 
 | Command | What it does |
 |---|---|
-| `castcraft push SOURCE [--keep] [--partial] [--json]` | Build a Foundation `.py` into the open design as one all-or-nothing batch. By default it first deletes every timeline step the previous push made; `--keep` adds on top. `--json` prints `{"ok", "feature_count", "features", "detail"}` for an agent. |
+| `castcraft push SOURCE [--keep] [--partial] [--json]` | Build a Foundation `.py` into the open design. A step that fails is undone; when steps have to wait for the body (edges picked by rule), the ones before it stay until the next push. By default it first deletes every timeline step the previous push made; `--keep` adds on top. `--json` prints `{"ok", "feature_count", "features", "warnings", "detail"}` for an agent. |
 | `castcraft live-tree [--json]` | The open design's timeline: `#id type "name"` per step, or `{"features": [{"id", "type", "label"}]}`. |
 | `castcraft screenshot OUT [--window]` | A PNG of the model view, or of the whole window with `--window`. Prints the path written. |
 
@@ -28,5 +28,5 @@ is SolidCraft's own (`SOLIDCRAFT_CONTROL_DIR` also moves it).
 
 `build` (and the Python `build`) look for `solidcraft-cli` in this order:
 `SOLIDCRAFT_CLI`, `solidcraft-cli` on `PATH`, then the `solidcraft` command of
-SolidCraft's PyPI package (`pip install solidcraft`). castcraft 0.2 is checked
-against `solidcraft-cli` 0.62.0.
+SolidCraft's PyPI package (`pip install solidcraft`). castcraft is tested with
+`solidcraft-cli` 0.62.0, 0.68.0 and 0.69.1.

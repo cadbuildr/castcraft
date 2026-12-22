@@ -173,12 +173,19 @@ class Face:
         self.centroid = _v(raw.get("centroid") or raw["point"])
         normal = raw.get("plane_normal")
         self.normal: Vec | None = _v(normal) if normal else None
+        #: A cylinder's axis and radius, when that is what the face is.
+        self.cylinder: dict[str, Any] | None = raw.get("cylinder")
         self.area = float(raw.get("area") or 0.0)
         self.surface_type = str(raw.get("surface_type", ""))
 
     def distance_to(self, p: Vec) -> float:
         if self.normal is not None:
             return abs(_dot(_sub(p, self.point), self.normal))
+        if self.cylinder:
+            axis = _unit(_v(self.cylinder["axis"])) or (0.0, 0.0, 1.0)
+            rel = _sub(p, _v(self.cylinder["origin"]))
+            radial = _norm(_sub(rel, _mul(axis, _dot(rel, axis))))
+            return abs(radial - float(self.cylinder["radius"]))
         return _norm(_sub(p, self.point))
 
     def points(self) -> tuple[Vec, ...]:
@@ -217,19 +224,34 @@ def _sort_key(item: Edge | Face, by: str) -> float:
     return 0.0
 
 
-def matches(items: list[Any], rule: dict[str, Any]) -> list[Any]:
-    """The items (``Edge`` or ``Face``) ``rule`` keeps, in their order."""
+def needs_faces(rule: dict[str, Any] | None) -> bool:
+    """An edge rule that also has to look at the body's faces."""
+    if rule is None:
+        return False
+    if rule["kind"] == "onFace":
+        return True
+    inner = [*rule.get("rules", []), *([rule["rule"]] if "rule" in rule else [])]
+    return any(needs_faces(r) for r in inner)
+
+
+def matches(
+    items: list[Any], rule: dict[str, Any], faces: list[Face] | None = None
+) -> list[Any]:
+    """The items (``Edge`` or ``Face``) ``rule`` keeps, in their order.
+
+    ``faces`` are the body's faces, for an ``onFace`` rule on edges.
+    """
     kind = rule["kind"]
     one: Callable[[Any], bool] | None = None
     if kind == "and":
         out = items
         for sub in rule["rules"]:
-            out = matches(out, sub)
+            out = matches(out, sub, faces)
         return out
     if kind == "either":
         keep: set[int] = set()
         for sub in rule["rules"]:
-            keep.update(id(i) for i in matches(items, sub))
+            keep.update(id(i) for i in matches(items, sub, faces))
         return [i for i in items if id(i) in keep]
     if kind == "inBox":
         c1, c2 = _v(rule["corner1"]), _v(rule["corner2"])
@@ -241,9 +263,32 @@ def matches(items: list[Any], rule: dict[str, Any]) -> list[Any]:
         if inside:
             return inside
         return [i for i in items if any(_in_box(p, c1, c2) for p in i.points())]
+    if kind == "onFace":
+        # An edge is named after the two faces it bounds: ``left|right``.
+        names = {f.name for f in matches(faces or [], rule["rule"])}
+        return [
+            i for i in items if isinstance(i, Edge) and names & set(i.name.split("|"))
+        ]
+    if kind == "sideFaces":
+        # What a draft tilts: every wall that is not square to the pull.
+        pull = _unit(_v(rule["pull"])) or (0.0, 0.0, 1.0)
+        return [
+            i
+            for i in items
+            if isinstance(i, Face)
+            and (i.normal is None or abs(_dot(i.normal, pull)) < 0.25)
+        ]
+    if kind == "top":
+        # The face furthest along a direction, and any level with it.
+        way = _v(rule["direction"])
+        flat = [
+            i for i in items if isinstance(i, Face) and _angle_ok(i.normal, way, 0.0)
+        ]
+        height = max((_dot(i.point, way) for i in flat), default=0.0)
+        return [i for i in flat if _dot(i.point, way) > height - POINT_TOL]
     if kind == "sortBy":
         inner = sorted(
-            matches(items, rule["rule"]), key=lambda i: _sort_key(i, rule["by"])
+            matches(items, rule["rule"], faces), key=lambda i: _sort_key(i, rule["by"])
         )
         take = rule.get("take")
         if take == "FIRST":
@@ -266,6 +311,9 @@ def matches(items: list[Any], rule: dict[str, Any]) -> list[Any]:
         def one(i: Any) -> bool:
             if isinstance(i, Edge):
                 on = abs(_dot(_sub(i.start, origin), normal)) < 1e-6
+                if i.closed and i.normal is None:
+                    # A closed edge reports no tangent; its middle tells.
+                    return on and abs(_dot(_sub(i.mid, origin), normal)) < 1e-6
                 return _angle_ok(i.tangent(), normal, 90.0) and on
             return _angle_ok(i.normal, normal, 0.0) and i.distance_to(origin) < 1e-6
 
@@ -291,11 +339,57 @@ def matches(items: list[Any], rule: dict[str, Any]) -> list[Any]:
     return [i for i in items if one(i)]
 
 
-def select_edges(raw: list[dict[str, Any]], rule: dict[str, Any] | None) -> list[Edge]:
-    """The edges a fillet or chamfer takes: all of them (seams left out) or the rule's."""
-    edges = [e for e in (Edge(r) for r in raw) if not e.seam]
-    return edges if rule is None else matches(edges, rule)
+def select_edges(
+    raw: list[dict[str, Any]],
+    rule: dict[str, Any] | None,
+    faces: list[dict[str, Any]] | None = None,
+    *,
+    seams: bool = False,
+) -> list[Edge]:
+    """The edges a fillet or chamfer takes: all of them (seams left out) or the rule's.
+
+    ``seams`` keeps the edges with one face, which on a surface are its rims.
+    """
+    edges = [e for e in (Edge(r) for r in raw) if seams or not e.seam]
+    if rule is None:
+        return edges
+    return matches(edges, rule, [Face(f) for f in faces or []])
 
 
-def select_faces(raw: list[dict[str, Any]], rule: dict[str, Any]) -> list[Face]:
-    return matches([Face(r) for r in raw], rule)
+def select_faces(raw: list[dict[str, Any]], rule: dict[str, Any] | None) -> list[Face]:
+    faces = [Face(r) for r in raw]
+    return faces if rule is None else matches(faces, rule)
+
+
+#: How far a rip's slot runs past each end of its edge, mm.
+RIP_OVERSHOOT = 0.1
+
+
+def corner_slot(
+    edge: Edge, walls: list[Face], faces: list[Face]
+) -> tuple[list[float], list[float], list[float], float, float]:
+    """Where to cut along the corner ``edge`` of two flat walls.
+
+    Returns the cut's sketch origin, its x and y directions (across the slot,
+    and into the corner), the length along the edge and the depth.
+    """
+    n1, n2 = (w.normal for w in walls)
+    along = _unit(_sub(edge.end, edge.start))
+    out = _unit(_add(n1, n2))  # type: ignore[arg-type]
+    if along is None or out is None:
+        raise SelectionError("the two walls of a rip are parallel")
+    # The wall's other side: the nearest face behind it that faces away.
+    behind = [
+        -_dot(_sub(f.point, edge.mid), n1)  # type: ignore[arg-type]
+        for f in faces
+        if f.normal is not None and _dot(f.normal, n1) < -1 + 1e-6  # type: ignore[arg-type]
+    ]
+    thickness = min((d for d in behind if d > TOL), default=0.0)
+    if not thickness:
+        raise SelectionError("a rip needs a thin-walled body")
+    inward = _mul(out, -1.0)
+    # Sketch normal = x cross y must run along the edge.
+    across = _cross(inward, along)
+    origin = _sub(edge.start, _mul(along, RIP_OVERSHOOT))
+    length = edge.length + 2 * RIP_OVERSHOOT
+    return list(origin), list(across), list(inward), length, 2 * thickness

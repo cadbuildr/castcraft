@@ -3,7 +3,6 @@ from cadbuildr.foundation import (
     Assembly,
     Sketch,
     Point,
-    Circle,
     Rectangle,
     Extrusion,
     Lathe,

@@ -84,7 +84,9 @@ def main(argv: list[str] | None = None) -> int:
             print("nothing written: pass --partial to build the rest", file=sys.stderr)
             return 1
         out = args.out or str(Path(args.source).with_suffix("").with_suffix(".sc"))
-        report, commands = engine.build(script.commands, out)
+        report, commands = engine.build(script.commands, out, strict=not args.partial)
+        for note in report.get("castcraft_notes", []):
+            print(f"warning: {note}", file=sys.stderr)
         if args.script:
             Path(args.script).write_text(json.dumps({"commands": commands}, indent=1))
         total = report.get("total", {})
@@ -124,13 +126,19 @@ def main(argv: list[str] | None = None) -> int:
                     "nothing pushed: pass --partial to build the rest", file=sys.stderr
                 )
                 return 1
-            app.push(script, replace=not args.keep)
+            reply = app.push(script, replace=not args.keep, strict=not args.partial)
+            notes = reply.get("notes", []) if isinstance(reply, dict) else []
+            for note in notes:
+                print(f"warning: {note}", file=sys.stderr)
             if args.json:
                 result = {
                     "ok": True,
                     "feature_count": len(script.features),
                     "features": script.feature_names,
                 }
+                warnings = [*(str(p) for p in script.warnings), *notes]
+                if warnings:
+                    result["warnings"] = warnings
                 if unsupported:
                     result["detail"] = "left out: " + "; ".join(unsupported)
                 print(json.dumps(result))

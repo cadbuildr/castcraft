@@ -53,5 +53,5 @@ def build(source: Any, out: str | Path, *, strict: bool = True) -> dict[str, Any
     from . import engine
 
     script = compile(source, strict=strict)
-    report, _ = engine.build(script.commands, out)
+    report, _ = engine.build(script.commands, out, strict=strict)
     return report
