@@ -61,6 +61,7 @@ def test_the_open_design_measures_the_same_and_is_left_alone():
 def test_an_engine_error_is_one_line(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("SOLIDCRAFT_CLI", "")
     monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setattr("sys.executable", str(tmp_path / "python"))
     assert cli.main(["check", str(EXAMPLE)]) == 1
     err = capsys.readouterr().err
     assert err.startswith("error: ") and "Traceback" not in err

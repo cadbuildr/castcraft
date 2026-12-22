@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -34,8 +35,12 @@ def find_cli() -> list[str]:
     explicit = os.environ.get("SOLIDCRAFT_CLI")
     if explicit:
         return [explicit]
+    # Also beside this Python: a venv's commands are there without being on PATH.
+    path = os.pathsep.join(
+        [os.environ.get("PATH", ""), str(Path(sys.executable).parent)]
+    )
     for name in ("solidcraft-cli", "solidcraft"):
-        found = shutil.which(name)
+        found = shutil.which(name, path=path)
         if found:
             return [found]
     raise EngineNotFound(
