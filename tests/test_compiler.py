@@ -98,3 +98,95 @@ def test_unsupported_operation_is_reported_not_dropped_silently():
     assert script.commands == []
     with pytest.raises(UnsupportedError):
         compile_dag(dag, strict=True)
+
+
+def test_extended_ops_compile_cleanly():
+    from cadbuildr.foundation import (
+        BSpline,
+        CustomClosedShape,
+        Extrusion,
+        Line,
+        Part,
+        Point,
+        Sketch,
+        Sphere,
+        Wedge,
+    )
+    from cadbuildr.castcraft import compile as cc_compile
+
+    class DemoPart(Part):
+        def __init__(self):
+            s = Sketch(self.xy())
+            pts = [Point(s, 0, 0), Point(s, 10, 5), Point(s, 20, 0)]
+            curve = BSpline(pts, degree=3)
+            outline = CustomClosedShape(
+                primitives=[curve, Line(Point(s, 20, 0), Point(s, 0, 0))]
+            )
+            self.add_operation(Extrusion(outline, end=4))
+            self.add_operation(Sphere(s.origin, radius=3))
+            self.add_operation(Wedge(s.origin, dx=10, dy=6, dz=5, ltx=4))
+
+    script = cc_compile(DemoPart(), strict=True)
+    cmds = [c["command"] for c in script.commands]
+    assert "sketch.spline.fit_point" in cmds
+    assert "solid.sphere" in cmds
+    assert "solid.extrude" in cmds
+    assert script.unsupported == []
+
+
+def test_topology_selector_rules():
+    from cadbuildr.castcraft.topology import select_edges, select_faces
+
+    topo = {
+        "edges": [
+            {
+                "index": 0,
+                "start": [0, 0, 0],
+                "end": [0, 0, 10],
+                "mid": [0, 0, 5],
+                "length": 10.0,
+                "name": "F1|F2",
+            },
+            {
+                "index": 1,
+                "start": [0, 0, 10],
+                "end": [20, 0, 10],
+                "mid": [10, 0, 10],
+                "length": 20.0,
+                "name": "F2|F3",
+            },
+        ],
+        "faces": [
+            {
+                "index": 0,
+                "point": [10, 5, 10],
+                "centroid": [10, 5, 10],
+                "plane_normal": [0, 0, 1],
+                "surface_type": "plane",
+                "area": 100.0,
+                "name": "F2",
+            },
+            {
+                "index": 1,
+                "point": [0, 5, 5],
+                "centroid": [0, 5, 5],
+                "plane_normal": [-1, 0, 0],
+                "surface_type": "plane",
+                "area": 50.0,
+                "name": "F1",
+            },
+        ],
+    }
+    assert select_edges(topo, {"kind": "parallel_to_axis", "direction": [0, 0, 1]}) == [
+        [0, 0, 5]
+    ]
+    assert select_edges(
+        topo,
+        {
+            "kind": "in_plane",
+            "origin": [0, 0, 0],
+            "normal": [0, 0, 1],
+            "distance": 10.0,
+        },
+    ) == [[10, 0, 10]]
+    assert select_faces(topo, {"kind": "side_faces", "pull": [0, 0, 1]}) == [[0, 5, 5]]

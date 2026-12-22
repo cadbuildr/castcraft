@@ -11,6 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from .check import check, measure
 from .codegen import FoundationCode, to_foundation
 from .compiler import FeatureRef, Problem, Script, UnsupportedError, compile_dag
 from .dag import dag_of
@@ -27,9 +28,11 @@ __all__ = [
     "Script",
     "UnsupportedError",
     "build",
+    "check",
     "compile",
     "compile_dag",
     "dag_of",
+    "measure",
     "read",
     "to_foundation",
 ]
@@ -53,5 +56,5 @@ def build(source: Any, out: str | Path, *, strict: bool = True) -> dict[str, Any
     from . import engine
 
     script = compile(source, strict=strict)
-    report, _ = engine.build(script.commands, out)
+    report, _ = engine.build(script.commands, out, strict=strict)
     return report

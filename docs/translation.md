@@ -1,65 +1,67 @@
 # What castcraft translates
 
-## Foundation → SolidCraft
+## Foundation to SolidCraft
 
-`compile` emits one sketch per Foundation operation, holding that operation's
-profile, and one feature on it. Each Foundation part becomes one named body;
-parts placed in an `Assembly` keep their placement through an explicit world
-plane per sketch.
-
-| Foundation | SolidCraft command |
+| Foundation | SolidCraft |
 |---|---|
-| `Extrusion` (start / end, cut) | `solid.extrude` (distance, direction, start offset; new / join / cut) |
-| `Lathe` | `solid.revolve` about a construction line of the sketch |
-| `Hole`, or a cut `Extrusion` of equal circles starting on the sketch plane | `solid.hole` (diameter, depth) at the circle centres |
-| `Rectangle`, `Square`, `Polygon`, `Hexagon` | one closed `sketch.line` |
-| `CustomClosedShape` of `Line` and `Arc` | `sketch.line`, `sketch.arc.three_point` |
-| `Circle`, `Ellipse` | `sketch.circle.center`, `sketch.ellipse` |
-| `Fillet` (`fillet_edges`; `radius_end` = variable radius) | `solid.fillet` |
-| `Chamfer` (distance, `distance2` or `angle_deg`) | `solid.chamfer` |
-| `Shell` (open faces from a `FaceFinder`; none = closed hollow) | `solid.shell` |
-| `LinearPattern` (one or two directions; a linear pattern of a one-direction one becomes its second direction) | `solid.pattern.rectangular` |
-| `PolarPattern` | `solid.pattern.circular` |
+| `Rectangle`, `Square`, `Polygon`, `Hexagon`, `Circle`, `Ellipse`, `CustomClosedShape` and `CustomOpenShape` of lines, arcs, elliptic arcs, Béziers and splines, `Offset2D`, `Trace`, `ProjectedEdges` | sketch curves |
+| `Text`, `TextOnPath`, `SVGShape` | `sketch.text`, `sketch.insert_svg` |
+| `Line3D`, `Spline3D`, `Helix3D`, `CompositeCurve`, `ProjectedCurve`, `IntersectionCurve`, `IsoparametricCurve` | 3D sketches, `solid.coil` |
+| `Extrusion` (start and end, symmetric, taper, cut), `Lathe`, `Sphere`, `Wedge` | `solid.extrude`, `solid.revolve`, `solid.sphere` |
+| `Hole`, or a cut `Extrusion` of equal circles | `solid.hole` |
+| `Loft`, `Sweep`, `MultiSectionSweep` | `solid.loft`, `solid.sweep`, `solid.pipe` |
+| `Fillet` (constant, `radius_end`, `radius_points`), `FullRound`, `Chamfer`, `VertexChamfer`, `Shell` | `solid.fillet`, `solid.chamfer`, `solid.vertex_chamfer`, `solid.shell` |
+| `LinearPattern`, `PolarPattern`, `CurvePattern`, `Mirror` | `solid.pattern.*`, `solid.mirror` |
+| `BooleanOperation`, `MoveBody`, `DeleteBodies`, `KeepBodies`, `Scale`, `BoundingBox`, `Split`, `Section` | `solid.combine`, `solid.move`, `solid.remove`, `solid.scale`, `solid.split_body` |
+| `Draft`, `PartingLineDraft`, `OffsetFace`, `MoveFace`, `DeleteFace`, `Emboss`, `Wrap`, `Rip`, `Project` | `solid.draft`, `solid.offset_face`, `solid.transform_face`, `solid.emboss` |
+| `PlanarSurface`, `ExtrudedSurface`, `RevolvedSurface`, `RuledSurface`, `SurfaceLoft`, `BoundarySurface`, `FillSurface`, `OffsetSurface`, `ExtendSurface`, `Stitch`, `Thicken`, `Enclose` | `surface.*` |
+| `SheetMetalBaseFlange`, `SheetMetalEdgeFlange`, `SheetMetalContourFlange`, `SheetMetalTab`, `SheetMetalCut`, `SheetMetalHem`, `SheetMetalJog`, `SheetMetalSketchedBend`, `SheetMetalFromSolid`, `Unfold`, `SheetMetalFold` | `sheet.*` |
+| `ImportStep` | `file.insert_step` |
+| an `Assembly`, nested or not | one named body per part, in place |
 
-Edge and face picks use Foundation's finder rules (`EdgeFinder`,
-`FaceFinder`), evaluated with replicad's meaning: a direction matches either
-sign, `inBox` keeps the edges or faces whose midpoint is in the box. The
-compiler leaves each pick open; `staged.py` builds the design up to that
-feature, asks the engine for `model.edges` / `model.faces`, and fills in
-`{body, index}` refs or face points. This works the same in the headless
-engine and in the running app.
+`EdgeFinder` and `FaceFinder` rules pick the same edges and faces as in
+Foundation: a direction matches either sign, `inBox` keeps the edges whose
+midpoint is in the box.
 
-Not translated, listed in `Script.unsupported`: lofts, sweeps, splines, sheet
-metal, `radius_points` fillets, patterns of patterns other than the
-two-direction case. `build` refuses to write when the list is not empty,
-unless `strict=False` (`--partial` on the CLI).
+An operation with no translation is listed in `Script.unsupported`, and
+`build` and `push` then refuse to run unless told to build the rest
+(`strict=False`, `--partial`).
 
-Known limits:
+## Built differently
 
-- An extrusion taper is passed through as SolidCraft's draft angle, with a
-  warning: its sign is unchecked.
-- A pattern of a feature that adds material makes each copy a body of its own
-  in SolidCraft (a warning says so).
-- Fillet, chamfer, shell, hole and both patterns are checked against
-  hand-worked volumes in the real engine (`tests/test_features.py`).
+These build, with a warning (`Script.warnings`, or on stderr), because
+SolidCraft's nearest feature isn't quite the same:
 
-## SolidCraft → Foundation
+- **Sheet metal.** Closed corners, corner reliefs and breaks, beads, dimples
+  and extruded holes are left out; the sheet is plain there. A miter flange is
+  built as plain 90° flanges, a lofted bend as a closed shell with no flat
+  pattern, a teardrop or rolled hem as a flat open one, and a form tool is
+  joined to the sheet as a solid. Jogs and sketched bends keep the sheet's
+  developed length, so their legs end elsewhere.
+- **Lofts and sweeps.** Guide curves bend a loft in SolidCraft's own way, or
+  are left out when they don't touch every section. A multi-section sweep
+  goes straight from section to section. A triangular profile swept along a
+  helix is a coil.
+- **Curves and text.** A spline through a few points can stray a little
+  between them. Text is in SolidCraft's font.
+- **Fillets and draft.** A full round is a small fillet on the face's edges. A
+  parting-line draft drafts one side.
+- **Patterns.** Copies of a feature that adds material are bodies of their
+  own.
+- **Surfaces.** A surface SolidCraft can't thicken stays a surface. A filled
+  surface meets its neighbours at an edge, not tangentially.
 
-`read` opens a `.sc` (a zip around `document.json`) and returns a
-`FeatureTree`: parameters, sketches with their geometry, and each feature's
-inputs. `to_foundation` turns it into Foundation code:
+An option castcraft doesn't translate gives a warning that names it.
 
-- sketches of lines, arcs, circles and axis-aligned ellipses, on the origin
-  planes or explicit planes;
+## SolidCraft to Foundation
+
+`read` opens a `.sc` and returns a `FeatureTree`: parameters, sketches with
+their geometry, and each feature's inputs. `to_foundation` writes code for:
+
+- sketches of lines, arcs, circles and axis-aligned ellipses;
 - extrudes with a plain distance, full revolves about a sketch line, holes;
-- fillets and chamfers on picked edges, written as `fillet_edges` /
-  `chamfer_edges` with an `InBoxFinderRule` around each edge.
+- fillets and chamfers, each edge found with an `InBoxFinderRule`.
 
-Sketch constraints and parameter-driven dimensions come back as solved
-coordinates. Any other feature stays in the code as a `# TODO castcraft`
-comment with its data, and is listed in `FoundationCode.untranslated`.
-
-Only arcs drawn through the compiler were read back so far; the reader assumes
-an arc runs counter-clockwise from its first to its second point. The
-`document.json` layout is SolidCraft's internal format (`solidcraft/89` in
-0.62.0) and can change between SolidCraft releases.
+Constraints and parameters come back as the coordinates they solve to. Any
+other feature is a `# TODO castcraft` comment with its data, and is listed in
+`FoundationCode.untranslated`.

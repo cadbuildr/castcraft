@@ -1,8 +1,8 @@
 name: CI
 
 # Runs the tests against SolidCraft's own headless engine (solidcraft-cli),
-# at each release castcraft is checked against: 0.62.0 (what 0.2.0 was built
-# on) and 0.68.0 (what the cadbuildr CLI installs). The engine is
+# at each release castcraft is checked against: 0.62.0, 0.68.0 (what the
+# cadbuildr CLI installs) and 0.69.1. The engine is
 # downloaded from SolidCraft's GitHub release, checked against the release's
 # SHA256SUMS.txt, and cached by version.
 
@@ -26,6 +26,7 @@ jobs:
         solidcraft:
           - { version: "0.62.0", sha256: "95b8edbcf85d2e3674d302a0110df48987f32159c89395dffd6dd4b6f1bdb464" }
           - { version: "0.68.0", sha256: "84ed8fd2a6be37b5229dd54c8ce30a36759a6752ed6f496594a99c52fe27056c" }
+          - { version: "0.69.1", sha256: "7a074ace7f8bfff90c2e603c7e943d2888ae869f528a641fb73c448349562912" }
     name: test (py ${{ matrix.python }}, solidcraft ${{ matrix.solidcraft.version }})
     env:
       SOLIDCRAFT_VERSION: ${{ matrix.solidcraft.version }}
@@ -64,7 +65,7 @@ jobs:
         run: uv python install ${{ matrix.python }}
 
       - name: Test
-        run: uv run --python ${{ matrix.python }} --extra test pytest -ra
+        run: uv run --python ${{ matrix.python }} --extra test pytest -ra -n auto
 
       - name: Build sdist + wheel
         run: uv build

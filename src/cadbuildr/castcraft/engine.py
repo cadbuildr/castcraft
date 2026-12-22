@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -34,8 +35,12 @@ def find_cli() -> list[str]:
     explicit = os.environ.get("SOLIDCRAFT_CLI")
     if explicit:
         return [explicit]
+    # Also beside this Python: a venv's commands are there without being on PATH.
+    path = os.pathsep.join(
+        [os.environ.get("PATH", ""), str(Path(sys.executable).parent)]
+    )
     for name in ("solidcraft-cli", "solidcraft"):
-        found = shutil.which(name)
+        found = shutil.which(name, path=path)
         if found:
             return [found]
     raise EngineNotFound(
@@ -65,6 +70,10 @@ def run_script(
     Returns the engine's measurement of the result (bodies, volumes, bounds).
     A step that fails raises ``EngineError`` and nothing is written.
     """
+    from .staged import is_open
+
+    if any(is_open(c) for c in script.get("commands", [])):
+        return _build_staged(script["commands"], save, base, strict=True)[0]
     with tempfile.TemporaryDirectory() as tmp:
         script_path = Path(tmp) / "script.json"
         report_path = Path(tmp) / "report.json"
@@ -92,34 +101,147 @@ def exec_command(design: str | Path, command: str, params: dict[str, Any]) -> An
     return json.loads(_run(["exec", "--in", str(design), command, json.dumps(params)]))
 
 
-def build(
-    commands: list[dict[str, Any]], save: str | Path
-) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Run a compiled script, rule-picked steps included, and save the design.
+def snapshot(design: str | Path, picture: str | Path, *, view: str = "iso") -> Path:
+    """A PNG of a saved design from one of SolidCraft's standard views."""
+    picture = Path(picture).resolve()
+    picture.parent.mkdir(parents=True, exist_ok=True)
+    _run(["snapshot", "--in", str(design), "--out", str(picture), "--view", view])
+    return picture
 
-    Returns the engine's measurement and the commands as run (picks filled in).
-    A script with no rule-picked step is one ``run``; otherwise the design is
-    built in stages (see ``staged``), saving between them.
+
+class Session:
+    """The engine kept running, for a script that asks about what it has built.
+
+    One ``solidcraft-cli mcp --headless`` process holding one design. It takes
+    the same calls as the running app (``live.App``): see ``staged``.
     """
+
+    def __init__(self, base: str | Path | None = None):
+        self._process = subprocess.Popen(
+            [*find_cli(), "mcp", "--headless", "--allow-any-path"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            encoding="utf-8",
+        )
+        self._next_id = 0
+        try:
+            self._rpc(
+                "initialize",
+                protocolVersion="2024-11-05",
+                capabilities={},
+                clientInfo={"name": "castcraft", "version": "1"},
+            )
+            if base is not None:
+                self.execute("doc.open", path=str(Path(base).resolve()))
+        except BaseException:
+            self.close()
+            raise
+
+    def __enter__(self) -> "Session":
+        return self
+
+    def __exit__(self, *_: Any) -> None:
+        self.close()
+
+    def close(self) -> None:
+        for pipe in (self._process.stdin, self._process.stdout):
+            try:
+                pipe.close()  # type: ignore[union-attr]
+            except OSError:
+                pass
+        self._process.terminate()
+        try:
+            self._process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self._process.kill()
+            self._process.wait()
+
+    def _rpc(self, method: str, **params: Any) -> dict[str, Any]:
+        self._next_id += 1
+        request = {
+            "jsonrpc": "2.0",
+            "id": self._next_id,
+            "method": method,
+            "params": params,
+        }
+        try:
+            self._process.stdin.write(json.dumps(request) + "\n")  # type: ignore[union-attr]
+            self._process.stdin.flush()  # type: ignore[union-attr]
+        except OSError as error:
+            raise EngineError("solidcraft-cli mcp stopped") from error
+        while True:
+            line = self._process.stdout.readline()  # type: ignore[union-attr]
+            if not line:
+                raise EngineError(f"solidcraft-cli mcp stopped during {method}")
+            reply = json.loads(line)
+            if reply.get("id") != self._next_id:
+                continue  # a notification
+            if "error" in reply:
+                raise EngineError(str(reply["error"].get("message", reply["error"])))
+            return reply.get("result") or {}
+
+    def _tool(self, name: str, **arguments: Any) -> Any:
+        reply = self._rpc("tools/call", name=name, arguments=arguments)
+        text = "\n".join(
+            c["text"] for c in reply.get("content", []) if c.get("type") == "text"
+        )
+        if reply.get("isError"):
+            raise EngineError(text or f"{name} failed")
+        try:
+            return json.loads(text)
+        except ValueError:
+            return text
+
+    def execute(self, command: str, **params: Any) -> Any:
+        return self._tool("call_command", id=command, params=params)
+
+    def batch(self, commands: list[dict[str, Any]]) -> Any:
+        return self._tool("batch", commands=commands)
+
+    def bodies(self) -> list[str]:
+        design = self._tool("inspect_design")
+        return [b["name"] for b in design.get("bodies") or [] if b.get("name")]
+
+    def save(self, path: str | Path) -> None:
+        self.execute("file.save_as", path=str(Path(path).resolve()))
+
+
+def _build_staged(
+    commands: list[dict[str, Any]],
+    save: str | Path | None,
+    base: str | Path | None,
+    *,
+    strict: bool,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     from .staged import resolve
 
-    if not any("select" in c for c in commands):
-        return run_script({"commands": commands}, save=save), commands
     with tempfile.TemporaryDirectory() as tmp:
-        state: dict[str, Any] = {"design": None, "report": {}, "n": 0}
+        made = Path(tmp) / "design.sc"
+        with Session(base) as session:
+            resolved = resolve(commands, session, strict=strict)
+            session.save(made)
+        report = measure(made)
+        if resolved.notes:
+            report["castcraft_notes"] = resolved.notes
+        if save is not None:
+            Path(save).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(made, save)
+        return report, resolved.commands
 
-        def run(batch: list[dict[str, Any]]) -> None:
-            state["n"] += 1
-            nxt = Path(tmp) / f"stage{state['n']}.sc"
-            state["report"] = run_script(
-                {"commands": batch}, base=state["design"], save=nxt
-            )
-            state["design"] = nxt
 
-        def query(command: str, body: str) -> Any:
-            return exec_command(state["design"], command, {"body": body})
+def build(
+    commands: list[dict[str, Any]], save: str | Path, *, strict: bool = True
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Run a compiled script, open steps included, and save the design.
 
-        resolved = resolve(commands, run, query)
-        Path(save).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(state["design"], save)
-        return state["report"], resolved
+    Returns the engine's measurement and the commands as run (picks filled in).
+    ``report["castcraft_notes"]`` lists the steps that had to be built another
+    way, or, with ``strict=False``, left out because their rule picks nothing.
+    """
+    from .staged import is_open
+
+    if not any(is_open(c) for c in commands):
+        return run_script({"commands": commands}, save=save), commands
+    return _build_staged(commands, save, None, strict=strict)
