@@ -18,6 +18,9 @@ CADbuildr's kernel, on SolidCraft 0.62.0, 0.68.0 and 0.69.1.
 - `radius_points` fillets.
 - A warning for everything SolidCraft builds differently, and for each option
   that isn't translated.
+- `castcraft check` (`check` and `measure` in Python): the size, volume, and
+  every hole's diameter and position, of a file built away from the open
+  design, or of the open design.
 - `castcraft push --json` lists `warnings`.
 - `App.bodies()`; `build` and `App.push` take `strict`.
 
@@ -25,6 +28,8 @@ CADbuildr's kernel, on SolidCraft 0.62.0, 0.68.0 and 0.69.1.
 
 - Pushing an edited part deletes everything the last push built, for every
   operation (0.1 left fillets, shells and patterns behind).
+- A push that fails puts the design back as it was, also when it is built in
+  several steps. Command line errors are one line, not a traceback.
 - Tapered and symmetric extrudes, revolves, mirrors, thickened surfaces,
   drafts, text and SVG size, sweep profiles, flanges and hems, against
   CADbuildr's kernel.

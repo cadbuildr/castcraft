@@ -41,6 +41,7 @@ The same from a shell, where `bracket.py` is a file that calls `show()`:
 
 ```bash
 castcraft build bracket.py -o bracket.sc   # a .sc file
+castcraft check bracket.py                 # sizes and holes, measured
 castcraft push bracket.py                  # into the SolidCraft you have open
 castcraft code bracket.sc -o back.py       # Foundation code from a design
 ```
@@ -55,6 +56,8 @@ own features alone.
   DAG `.json` file to a `.sc`, or to the command script SolidCraft runs.
 - **`App`**: the running app. Push a script, list the timeline, take a
   screenshot.
+- **`check`, `measure`**: a design's size, volume and every hole's diameter and
+  position, from the engine rather than a picture.
 - **`read`, `to_foundation`**: a `.sc` to its feature tree, and to Foundation
   code.
 - **`castcraft`**: all of these on the command line.

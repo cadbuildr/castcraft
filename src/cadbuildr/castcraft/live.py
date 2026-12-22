@@ -131,7 +131,7 @@ class App:
         return [b["name"] if isinstance(b, dict) else str(b) for b in bodies]
 
     def push(self, script: Script, *, replace: bool = True, strict: bool = True) -> Any:
-        """Build ``script`` in the open design, as one all-or-nothing batch.
+        """Build ``script`` in the open design, all or nothing.
 
         With ``replace`` every feature an earlier push made is deleted first
         (sketches, the features built on them, and the fillets, shells and
@@ -149,15 +149,21 @@ class App:
         if not script.needs_topology:
             record = self._record(script.sketch_names, script.feature_names)
             return self.batch([*commands, *script.commands, record])
-        # Some steps need the body built first (see ``staged``): run in stages.
-        # Each stage is all-or-nothing; one that fails leaves the stages before
-        # it, so the names go in first for the next push to clean up.
+        # Some steps need the body built first (see ``staged``): run in stages,
+        # going back to the design as it was when one of them fails.
         from .staged import resolve
 
-        self.batch([*commands, self._record(script.sketch_names, script.feature_names)])
-        done = resolve(script.commands, self, strict=strict)
-        names = list(dict.fromkeys([*script.feature_names, *done.names]))
-        self.batch([self._record(script.sketch_names, names)])
+        before = self.execute("edit.checkpoint")["checkpoint"]
+        try:
+            if commands:
+                self.batch(commands)
+            done = resolve(script.commands, self, strict=strict)
+            names = list(dict.fromkeys([*script.feature_names, *done.names]))
+            self.batch([self._record(script.sketch_names, names)])
+        except BaseException:
+            self.execute("edit.restore_checkpoint", checkpoint=before)
+            raise
+        self.execute("edit.restore_checkpoint", checkpoint=before, forget=True)
         return {"commands": done.commands, "notes": done.notes}
 
     @staticmethod

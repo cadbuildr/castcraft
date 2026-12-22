@@ -96,6 +96,14 @@ def exec_command(design: str | Path, command: str, params: dict[str, Any]) -> An
     return json.loads(_run(["exec", "--in", str(design), command, json.dumps(params)]))
 
 
+def snapshot(design: str | Path, picture: str | Path, *, view: str = "iso") -> Path:
+    """A PNG of a saved design from one of SolidCraft's standard views."""
+    picture = Path(picture).resolve()
+    picture.parent.mkdir(parents=True, exist_ok=True)
+    _run(["snapshot", "--in", str(design), "--out", str(picture), "--view", view])
+    return picture
+
+
 class Session:
     """The engine kept running, for a script that asks about what it has built.
 

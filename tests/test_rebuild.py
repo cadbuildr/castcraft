@@ -55,3 +55,21 @@ def test_second_push_replaces_the_first(name):
         assert [s["name"] for s in app.tree()] == first
         assert sorted(session.bodies()) == bodies
         assert "mine" in bodies and "mine" in first
+
+
+def test_a_push_that_fails_leaves_the_design_as_it_was():
+    script = compile_dag(
+        copy.deepcopy(EXAMPLES["split_full_round"]["dag"]), strict=True
+    )
+    with engine.Session() as session:
+        app = HeadlessApp(session)
+        app.push(script)
+        first = app.tree()
+        broken = copy.deepcopy(script)
+        broken.commands.append(
+            {"command": "solid.fillet", "params": {"body": "no such body", "radius": 1}}
+        )
+        assert broken.needs_topology
+        with pytest.raises(engine.EngineError):
+            app.push(broken)
+        assert app.tree() == first

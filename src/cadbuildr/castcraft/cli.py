@@ -7,7 +7,19 @@ import json
 import sys
 from pathlib import Path
 
-from . import App, compile, read, to_foundation
+from . import (
+    App,
+    AppError,
+    UnsupportedError,
+    check,
+    compile,
+    measure,
+    read,
+    to_foundation,
+)
+from .check import VIEWS, summary
+from .engine import EngineError, EngineNotFound
+from .staged import SelectionEmpty
 
 
 def _report(script) -> None:
@@ -18,6 +30,17 @@ def _report(script) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run one command; an engine or app error is one line and exit code 1."""
+    try:
+        return _main(argv)
+    except (AppError, EngineError, EngineNotFound, SelectionEmpty) as error:
+        print(f"error: {error}", file=sys.stderr)
+    except UnsupportedError as error:
+        print(f"unsupported: {error}", file=sys.stderr)
+    return 1
+
+
+def _main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="castcraft", description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
 
@@ -59,6 +82,21 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--partial", action="store_true")
     p.add_argument("--json", action="store_true", help="print the result as JSON")
+
+    p = sub.add_parser(
+        "check",
+        parents=[live],
+        help="measure a foundation .py, built away from the open design (or the open design itself)",
+    )
+    p.add_argument(
+        "source",
+        nargs="?",
+        help="a foundation .py or DAG .json; left out, the running app's design",
+    )
+    p.add_argument("--png", help="also draw SOURCE here")
+    p.add_argument("--view", choices=VIEWS, default="iso", help="the picture's view")
+    p.add_argument("--partial", action="store_true")
+    p.add_argument("--json", action="store_true")
 
     p = sub.add_parser(
         "live-tree", parents=[live], help="the running app's feature tree"
@@ -107,7 +145,23 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(code.source)
         return 0
+    if args.cmd == "check" and args.source:
+        report = check(
+            args.source, picture=args.png, view=args.view, strict=not args.partial
+        )
+        for warning in report["warnings"]:
+            print(f"warning: {warning}", file=sys.stderr)
+        if args.png:
+            report["png"] = args.png
+        print(json.dumps(report) if args.json else summary(report["bodies"]))
+        return 0
+    if args.cmd == "check" and args.png:
+        parser.error("--png needs a SOURCE; use `castcraft screenshot` for the app")
     with App(args.control_dir) as app:
+        if args.cmd == "check":
+            bodies = measure(app)
+            print(json.dumps({"bodies": bodies}) if args.json else summary(bodies))
+            return 0
         if args.cmd == "push":
             script = compile(args.source)
             _report(script)
