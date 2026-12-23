@@ -23,7 +23,6 @@ castcraft = "cadbuildr.castcraft.cli:main"
 [project.urls]
 Source = "https://github.com/cadbuildr/castcraft"
 Changelog = "https://github.com/cadbuildr/castcraft/blob/main/CHANGELOG.md"
-Hub = "https://hub.cadbuildr.com/projects/cadbuildr/castcraft"
 Documentation = "https://documentation.cadbuildr.com/plugins/solidcraft"
 
 [tool.hatch.build.targets.wheel]
