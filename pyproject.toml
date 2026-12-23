@@ -35,5 +35,8 @@ testpaths = ["tests"]
 [tool.cadbuildr.project]
 template = "library"
 
+[tool.cadbuildr.library]
+import_root = "cadbuildr.castcraft"
+
 [tool.cadbuildr.hub]
 description = "Turn a CADbuildr Foundation part or assembly into a SolidCraft design with native, editable sketches and features, and read a SolidCraft design back as Foundation code."
